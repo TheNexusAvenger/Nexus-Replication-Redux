@@ -1,0 +1,21 @@
+{
+	"name": "Nexus-Replication-Redux",
+	"tree": {
+		"$className": "DataModel",
+        "ReplicatedStorage": {
+            "$className": "ReplicatedStorage",
+            "Packages": {
+                "$className": "Folder",
+                "NexusReplicationRedux": {
+                    "$path": "."
+                }
+            }
+        },
+        "TestService": {
+            "$className": "TestService",
+            "NexusReplicationRedux": {
+                "$path": "test"
+            }
+        }
+	}
+}
