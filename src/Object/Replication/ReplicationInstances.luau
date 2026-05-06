@@ -6,7 +6,7 @@ local RunService = game:GetService("RunService")
 local ReplicationInstances = {}
 
 export type ObjectReplicationData = {
-    Objects: {[string]: {Key: any, Value: any}},
+    Objects: {[string]: {{Key: any, Value: any}}},
 }
 
 

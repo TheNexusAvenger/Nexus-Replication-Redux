@@ -70,7 +70,7 @@ function ServerReplication._SerializeObjects(self: ServerReplication, Player: Pl
         Objects = {},
     }
     for _, Object in ReplicatedObject._ObjectsById do
-        local ObjectData = {} :: {[any]: any}
+        local ObjectData = {} :: {{Key: any, Value: any}}
         for Key, Value in Object._BaseObject :: any do
             table.insert(ObjectData, {
                 Key = Key,
