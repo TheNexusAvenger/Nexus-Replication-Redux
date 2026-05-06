@@ -9,7 +9,10 @@ local QueuedEvent = require(script.Parent.Parent.Event.QueuedEvent)
 local ReplicatedObject = {}
 ReplicatedObject._EventQueue = EventQueue.new()
 ReplicatedObject._PropertyChanged = function(Object: ReplicatedObject<any>, Key: any) end
+ReplicatedObject._ObjectsById = {} :: {[string]: ReplicatedObject<any>}
+ReplicatedObject._DisposedObjectsById = {} :: {[string]: ReplicatedObject<any>}
 ReplicatedObject.__index = ReplicatedObject
+setmetatable(ReplicatedObject._DisposedObjectsById, {__mode="v"})
 
 export type ReplicatedObject<T> = {
     Id: string,
@@ -52,6 +55,7 @@ function ReplicatedObject.new<T>(BaseObject: T): ReplicatedObject<T>
             self:SerializeChange(Key)
         end,
     }) :: any) :: ReplicatedObject<T>
+    ReplicatedObject._ObjectsById[self.Id] = self
 
     --Serialize the changes.
     for Key, _ in BaseObject :: any do
@@ -92,11 +96,17 @@ end
 Destroys the replicated object.
 --]]
 function ReplicatedObject.Destroy<T>(self: ReplicatedObject<T>): ()
+    --Disconnect the events.
     self.Changed:Destroy()
     for _, Event in self._ChangedEvents do
         Event:Destroy()
     end
     table.clear(self._ChangedEvents)
+
+    --Migrate the object to the disposed list.
+    --This allows it to be replicated until it can be removed.
+    ReplicatedObject._ObjectsById[self.Id] = nil
+    ReplicatedObject._DisposedObjectsById[self.Id] = self
 end
 
 
