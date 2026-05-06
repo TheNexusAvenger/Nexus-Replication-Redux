@@ -12,6 +12,7 @@ ServerReplication.__index = ServerReplication
 
 export type ServerReplication = {
     _PropertyChanges: {[ReplicatedObject.ReplicatedObject<any>]: {[any]: boolean}},
+    _Events: {[ReplicatedObject.ReplicatedObject<any>]: {{Name: string, Arguments: {any}}}},
     _ConnectedPlayers: {[Player]: boolean},
     _EventConnections: {RBXScriptConnection},
 } & typeof(setmetatable({}, ServerReplication))
@@ -25,6 +26,7 @@ function ServerReplication.new(): ServerReplication
     --Create the object.
     local self = setmetatable({
         _PropertyChanges = {},
+        _Events = {},
         _ConnectedPlayers = {},
         _EventConnections = {},
     }, ServerReplication) :: ServerReplication
@@ -47,11 +49,22 @@ function ServerReplication.new(): ServerReplication
         self._PropertyChanges[Object][Key] = true
     end
 
+    --Listen for events.
+    ReplicatedObject._EventFired = function(Object: ReplicatedObject.ReplicatedObject<any>, Name: string, Arguments: {any}): ()
+        if not self._Events[Object] then
+            self._Events[Object] = {}
+        end
+        table.insert(self._Events[Object], {
+            Name = Name,
+            Arguments = Arguments,
+        })
+    end
+
     --Send the changes in bulk.
     if RunService:IsRunning() then
         table.insert(self._EventConnections, RunService.Heartbeat:Connect(function()
             for Player, Data in self:_SerializeChanges() do
-                if #Data.Objects == 0 then continue end
+                if not next(Data.Objects) and not next(Data.Events) then continue end
                 ReplicationInstances.ObjectsChangedEvent:FireClient(Player, Data)
             end
         end))
@@ -68,6 +81,7 @@ function ServerReplication._SerializeObjects(self: ServerReplication, Player: Pl
     --Serialize the objects.
     local ReplicationData = {
         Objects = {},
+        Events = {},
     }
     for _, Object in ReplicatedObject._ObjectsById do
         local ObjectData = {} :: {{Key: any, Value: any}}
@@ -96,16 +110,17 @@ function ServerReplication._SerializeChanges(self: ServerReplication): {[Player]
     for Player, _ in self._ConnectedPlayers do
         PlayerReplicationData[Player] = {
             Objects = {},
+            Events = {},
         }
     end
 
     --Serialize the property changes.
     for Object, PropertyChanges in self._PropertyChanges do
         --Create the property changes.
-        local ObjectData = {} :: {[any]: any}
+        local ObjectData = {} :: {{Key: any, Value: any}}
         for Key, _ in PropertyChanges do
             table.insert(ObjectData, {
-                Key = Key,
+                Key = Key, 
                 Value = (Object :: any)[Key],
             })
         end
@@ -116,6 +131,14 @@ function ServerReplication._SerializeChanges(self: ServerReplication): {[Player]
         end
     end
     table.clear(self._PropertyChanges)
+
+    --Serialize the events.
+    for Object, Events in self._Events do
+        for _, ReplicationData in PlayerReplicationData do
+            ReplicationData.Events[Object.Id] = Events
+        end
+    end
+    table.clear(self._Events)
 
     --Return the replication data.
     return PlayerReplicationData

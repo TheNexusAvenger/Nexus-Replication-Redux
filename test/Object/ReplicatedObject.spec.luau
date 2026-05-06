@@ -9,9 +9,17 @@ return function()
         local OriginalPropertyChanged = ReplicatedObject._PropertyChanged
         local TestReplicatedObject = nil
         local QueuedReplicationKeys = {}
+        local QueuedEvents = {}
         beforeEach(function()
+            ReplicatedObject._IsClient = true
             ReplicatedObject._PropertyChanged = function(_, Key: any)
                 table.insert(QueuedReplicationKeys, Key)
+            end
+            ReplicatedObject._EventFired = function(_, Name: string, Arguments: {any})
+                table.insert(QueuedEvents, {
+                    Name = Name,
+                    Arguments = Arguments,
+                })
             end
             TestReplicatedObject = ReplicatedObject.new({
                 Tags = {"Tag1", "Tag2"},
@@ -23,6 +31,8 @@ return function()
             ReplicatedObject._PropertyChanged = OriginalPropertyChanged
             table.clear(QueuedReplicationKeys)
             TestReplicatedObject:Destroy()
+            table.clear(QueuedReplicationKeys)
+            table.clear(QueuedEvents)
         end)
 
         it("should set values on creation.", function()
@@ -81,8 +91,60 @@ return function()
             expect(TotalPropertyChanges).to.equal(2)
         end)
 
+        it("should fire events without connections.", function()
+            TestReplicatedObject:FireEvent("TestEvent1")
+            TestReplicatedObject:FireEvent("TestEvent2", 1, nil, 3)
+            
+            expect(#QueuedEvents).to.equal(2)
+            expect(QueuedEvents[1].Name).to.equal("TestEvent1")
+            expect(#QueuedEvents[1].Arguments).to.equal(0)
+            expect(QueuedEvents[2].Name).to.equal("TestEvent2")
+            expect(#QueuedEvents[2].Arguments).to.equal(3)
+            expect(QueuedEvents[2].Arguments[1]).to.equal(1)
+            expect(QueuedEvents[2].Arguments[2]).to.equal(nil)
+            expect(QueuedEvents[2].Arguments[3]).to.equal(3)
+        end)
+
+        it("should fire events.", function()
+            local Event1Call, Event2Call = nil, nil
+            TestReplicatedObject:GetEvent("TestEvent1"):Connect(function(...)
+                Event1Call = {...}
+            end)
+            TestReplicatedObject:GetEvent("TestEvent2"):Connect(function(...)
+                Event2Call = {...}
+            end)
+
+            TestReplicatedObject:FireEvent("TestEvent1")
+            TestReplicatedObject:FireEvent("TestEvent2", 1, nil, 3)
+            
+            expect(#QueuedEvents).to.equal(2)
+            expect(QueuedEvents[1].Name).to.equal("TestEvent1")
+            expect(#QueuedEvents[1].Arguments).to.equal(0)
+            expect(QueuedEvents[2].Name).to.equal("TestEvent2")
+            expect(#QueuedEvents[2].Arguments).to.equal(3)
+            expect(QueuedEvents[2].Arguments[1]).to.equal(1)
+            expect(QueuedEvents[2].Arguments[2]).to.equal(nil)
+            expect(QueuedEvents[2].Arguments[3]).to.equal(3)
+
+            task.wait()
+            expect(#Event1Call).to.equal(0)
+            expect(#Event2Call).to.equal(3)
+            expect(Event2Call[1]).to.equal(1)
+            expect(Event2Call[2]).to.equal(nil)
+            expect(Event2Call[3]).to.equal(3)
+        end)
+
         it("should dispose the object.", function()
             TestReplicatedObject:Destroy()
+            expect(TestReplicatedObject._Destroyed).to.equal(true)
+            expect(ReplicatedObject._ObjectsById[TestReplicatedObject.Id]).to.equal(nil)
+            expect(ReplicatedObject._DisposedObjectsById[TestReplicatedObject.Id]).to.equal(TestReplicatedObject)
+        end)
+
+        it("should dispose the object with the event.", function()
+            TestReplicatedObject:FireEvent("Destroyed")
+            task.wait()
+            expect(TestReplicatedObject._Destroyed).to.equal(true)
             expect(ReplicatedObject._ObjectsById[TestReplicatedObject.Id]).to.equal(nil)
             expect(ReplicatedObject._DisposedObjectsById[TestReplicatedObject.Id]).to.equal(TestReplicatedObject)
         end)

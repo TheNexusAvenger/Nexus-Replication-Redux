@@ -7,6 +7,7 @@ local ReplicationInstances = {}
 
 export type ObjectReplicationData = {
     Objects: {[string]: {{Key: any, Value: any}}},
+    Events: {[string]: {{Name: string, Arguments: {any}}}}
 }
 
 

@@ -2,13 +2,16 @@
 --!strict
 
 local HttpService = game:GetService("HttpService")
+local RunService = game:GetService("RunService")
 
 local EventQueue = require(script.Parent.Parent.Event.EventQueue)
 local QueuedEvent = require(script.Parent.Parent.Event.QueuedEvent)
 
 local ReplicatedObject = {}
+ReplicatedObject._IsClient = RunService:IsClient()
 ReplicatedObject._EventQueue = EventQueue.new()
 ReplicatedObject._PropertyChanged = function(Object: ReplicatedObject<any>, Key: any) end
+ReplicatedObject._EventFired = function(Object: ReplicatedObject<any>, Name: string, Arguments: {any}) end
 ReplicatedObject._ObjectsById = {} :: {[string]: ReplicatedObject<any>}
 ReplicatedObject._DisposedObjectsById = {} :: {[string]: ReplicatedObject<any>}
 ReplicatedObject.__index = ReplicatedObject
@@ -18,8 +21,10 @@ export type ReplicatedObject<T> = {
     Id: string,
     Tags: {string},
     Changed: QueuedEvent.QueuedEvent<any>,
+    _Destroyed: boolean,
     _BaseObject: T,
-    _ChangedEvents: {[any]: QueuedEvent.QueuedEvent<>},
+    _ChangedEvents: {[any]: QueuedEvent.QueuedEvent<>}, --Separate for events to avoid weird non-string keys changing (ex: instances).
+    _Events: {[string]: QueuedEvent.QueuedEvent<...any>},
 } & T & typeof(setmetatable({}, ReplicatedObject))
 
 
@@ -41,8 +46,10 @@ function ReplicatedObject.new<T>(BaseObject: T): ReplicatedObject<T>
     --This involves a proxy table to the original to track changes.
     local self = (setmetatable({
         Changed = QueuedEvent.new(ReplicatedObject._EventQueue),
+        _Destroyed = false,
         _BaseObject = BaseObject,
         _ChangedEvents = {},
+        _Events = {},
     }, {
         __index = function(self, Key: any)
             return BaseObjectUntyped[Key] or (ReplicatedObject :: any)[Key]
@@ -60,6 +67,13 @@ function ReplicatedObject.new<T>(BaseObject: T): ReplicatedObject<T>
     --Serialize the changes.
     for Key, _ in BaseObject :: any do
         ReplicatedObject._PropertyChanged(self, Key)
+    end
+
+    --Connect destroying the object on the client.
+    if ReplicatedObject._IsClient then
+        self:GetEvent("Destroyed"):Connect(function()
+            self:Destroy()
+        end)
     end
 
     --Return the object.
@@ -93,15 +107,47 @@ function ReplicatedObject.GetPropertyChangedSignal<T>(self: ReplicatedObject<T>,
 end
 
 --[[
+Fires an event.
+If fired on the server, this is replicated to the client.
+--]]
+function ReplicatedObject.FireEvent<T>(self: ReplicatedObject<T>, Name: string, ...): ()
+    if self._Events[Name] then
+        self._Events[Name]:Fire(...)
+    end
+    ReplicatedObject._EventFired(self, Name, table.pack(...))
+end
+
+--[[
+Returns a named event for the object.
+--]]
+function ReplicatedObject.GetEvent<T>(self: ReplicatedObject<T>, Name: string): QueuedEvent.QueuedEvent<>
+    if not self._Events[Name] then
+        self._Events[Name] = QueuedEvent.new(ReplicatedObject._EventQueue)
+    end
+    return self._Events[Name]
+end
+
+--[[
 Destroys the replicated object.
 --]]
 function ReplicatedObject.Destroy<T>(self: ReplicatedObject<T>): ()
+    if self._Destroyed then return end
+    self._Destroyed = true
+
+    --Fire the destroyed event.
+    --This is only needed for the client.
+    self:FireEvent("Destroyed")
+
     --Disconnect the events.
     self.Changed:Destroy()
     for _, Event in self._ChangedEvents do
         Event:Destroy()
     end
     table.clear(self._ChangedEvents)
+    for _, Event in self._Events do
+        Event:Destroy()
+    end
+    table.clear(self._Events)
 
     --Migrate the object to the disposed list.
     --This allows it to be replicated until it can be removed.

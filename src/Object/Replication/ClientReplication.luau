@@ -64,6 +64,17 @@ function ClientReplication._HandleReplicationData(self: ClientReplication, Data:
         end
     end
 
+    --Queue firing events.
+    for ObjectId, Events in Data.Events do
+        local Object = ReplicatedObject._ObjectsById[ObjectId] or ReplicatedObject._DisposedObjectsById[ObjectId]
+        if not Object then continue end
+        for _, Event in Events do
+            local CurrentEvent = Object._Events[Event.Name]
+            if not CurrentEvent then continue end
+            CurrentEvent:Fire(table.unpack(Event.Arguments))
+        end
+    end
+
     --Resume the events with all changes applied.
     ReplicatedObject._EventQueue:Resume()
 end

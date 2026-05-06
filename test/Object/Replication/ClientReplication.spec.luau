@@ -34,6 +34,7 @@ return function()
                         },
                     },
                 },
+                Events = {},
             })
 
             local TestObject = ReplicatedObject._ObjectsById["TestId"]
@@ -78,6 +79,7 @@ return function()
                         },
                     },
                 },
+                Events = {},
             })
 
             expect(TestObject.TestKey1).to.equal(nil)
@@ -92,6 +94,56 @@ return function()
             expect(Sub1ChangedTestKey2).to.equal("TestValue2")
             expect(Sub2ChangedTestKey1).to.equal(nil)
             expect(Sub2ChangedTestKey2).to.equal("TestValue2")
+        end)
+
+        it("should not fire events for unknown objects.", function()
+            TestClientReplication:_HandleReplicationData({
+                Objects = {},
+                Events = {
+                    TestId = {
+                        {
+                            Name = "TestEvent",
+                            Arguments = {},
+                        },
+                    },
+                },
+            })
+        end)
+
+        it("should fire events.", function()
+            local TestObject = ReplicatedObject.new({
+                Id = "TestId",
+            })
+            local Event1Call, Event2Call = nil, nil
+            TestObject:GetEvent("TestEvent1"):Connect(function(...)
+                Event1Call = {...}
+            end)
+            TestObject:GetEvent("TestEvent2"):Connect(function(...)
+                Event2Call = {...}
+            end)
+
+            TestClientReplication:_HandleReplicationData({
+                Objects = {},
+                Events = {
+                    TestId = {
+                        {
+                            Name = "TestEvent1",
+                            Arguments = {},
+                        },
+                        {
+                            Name = "TestEvent2",
+                            Arguments = {1 :: any, nil, 3},
+                        },
+                    },
+                },
+            })
+        
+            task.wait()
+            expect(#Event1Call).to.equal(0)
+            expect(#Event2Call).to.equal(3)
+            expect(Event2Call[1]).to.equal(1)
+            expect(Event2Call[2]).to.equal(nil)
+            expect(Event2Call[3]).to.equal(3)
         end)
     end)
 end
