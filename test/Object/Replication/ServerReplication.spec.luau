@@ -1,0 +1,88 @@
+--!strict
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local ServerReplication = require(ReplicatedStorage.Packages.NexusReplicationRedux.Object.Replication.ServerReplication)
+local ReplicatedObject = require(ReplicatedStorage.Packages.NexusReplicationRedux.Object.ReplicatedObject)
+
+return function()
+    describe("A ServerReplication", function()
+        local TestServerReplication, TestReplicatedObject = nil, nil
+        local MockPlayer = {} :: any
+        beforeEach(function()
+            TestServerReplication = ServerReplication.new()
+
+            TestReplicatedObject = ReplicatedObject.new({
+                TestKey1 = "TestValue1",
+                TestKey2 = "TestValue2",
+            })
+        end)
+
+        afterEach(function()
+            TestServerReplication:Destroy()
+            TestReplicatedObject:Destroy()
+        end)
+
+        it("should serialize objects.", function()
+            local SerializedData = TestServerReplication:_SerializeObjects(MockPlayer)
+            local SerializedObject = SerializedData.Objects[TestReplicatedObject.Id]
+            table.sort(SerializedObject, function(a, b) return a.Key < b.Key end)
+            expect(#SerializedObject).to.equal(4)
+            expect(SerializedObject[1].Key).to.equal("Id")
+            expect(SerializedObject[1].Value).to.equal(TestReplicatedObject.Id)
+            expect(SerializedObject[2].Key).to.equal("Tags")
+            expect(#SerializedObject[2].Value).to.equal(0)
+            expect(SerializedObject[3].Key).to.equal("TestKey1")
+            expect(SerializedObject[3].Value).to.equal("TestValue1")
+            expect(SerializedObject[4].Key).to.equal("TestKey2")
+            expect(SerializedObject[4].Value).to.equal("TestValue2")
+
+            expect(TestServerReplication._ConnectedPlayers[MockPlayer]).to.equal(true)
+        end)
+
+        it("should not serialize empty changes.", function()
+            TestServerReplication._ConnectedPlayers[MockPlayer] = true
+
+            local PlayerSerializedData = TestServerReplication:_SerializeChanges(MockPlayer)
+            expect(#PlayerSerializedData[MockPlayer].Objects).to.equal(0)
+        end)
+
+        it("should serialize new objects.", function()
+            TestServerReplication._ConnectedPlayers[MockPlayer] = true
+
+            local PlayerSerializedData = TestServerReplication:_SerializeChanges(MockPlayer)
+            local SerializedObject = PlayerSerializedData[MockPlayer].Objects[TestReplicatedObject.Id]
+            table.sort(SerializedObject, function(a, b) return a.Key < b.Key end)
+            expect(SerializedObject[1].Key).to.equal("Id")
+            expect(SerializedObject[1].Value).to.equal(TestReplicatedObject.Id)
+            expect(SerializedObject[2].Key).to.equal("Tags")
+            expect(#SerializedObject[2].Value).to.equal(0)
+            expect(SerializedObject[3].Key).to.equal("TestKey1")
+            expect(SerializedObject[3].Value).to.equal("TestValue1")
+            expect(SerializedObject[4].Key).to.equal("TestKey2")
+            expect(SerializedObject[4].Value).to.equal("TestValue2")
+
+            PlayerSerializedData = TestServerReplication:_SerializeChanges(MockPlayer)
+            expect(#PlayerSerializedData[MockPlayer].Objects).to.equal(0)
+        end)
+
+        it("should serialize changes.", function()
+            table.clear(TestServerReplication._PropertyChanges)
+            TestServerReplication._ConnectedPlayers[MockPlayer] = true
+            TestReplicatedObject.TestKey1 = nil --Tests serializing nil values.
+            TestReplicatedObject.TestKey2 = "TestValue3"
+            TestReplicatedObject.TestKey2 = "TestValue4" --Tests serilaizing the latest change.
+
+            local PlayerSerializedData = TestServerReplication:_SerializeChanges(MockPlayer)
+            local SerializedObject = PlayerSerializedData[MockPlayer].Objects[TestReplicatedObject.Id]
+            table.sort(SerializedObject, function(a, b) return a.Key < b.Key end)
+            expect(SerializedObject[1].Key).to.equal("TestKey1")
+            expect(SerializedObject[1].Value).to.equal(nil)
+            expect(SerializedObject[2].Key).to.equal("TestKey2")
+            expect(SerializedObject[2].Value).to.equal("TestValue4")
+
+            PlayerSerializedData = TestServerReplication:_SerializeChanges(MockPlayer)
+            expect(#PlayerSerializedData[MockPlayer].Objects).to.equal(0)
+        end)
+    end)
+end
