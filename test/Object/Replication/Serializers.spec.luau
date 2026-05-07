@@ -6,11 +6,22 @@ local Serializers = require(ReplicatedStorage.Packages.NexusReplicationRedux.Obj
 local ReplicatedObject = require(ReplicatedStorage.Packages.NexusReplicationRedux.Object.ReplicatedObject)
 
 return function()
+    local TestInstances: {Instance} = {}
+    beforeEach(function()
+        Serializers._InitializeStreaming()
+    end)
+
     afterEach(function()
         for _, Object in ReplicatedObject._ObjectsById do
             Object:Destroy()
         end
         table.clear(ReplicatedObject._DisposedObjectsById)
+        Serializers._InstancesToUpdate = {}
+
+        for _, TestInstance in TestInstances do
+            TestInstance:Destroy()
+        end
+        table.clear(TestInstances)
     end)
 
     describe("The encode serializer function", function()
@@ -24,7 +35,10 @@ return function()
         it("should return instance values.", function()
             local Instance = Instance.new("Part")
 
-            expect(Serializers.EncodeIds(Instance)).to.equal(Instance)
+            local EncodedInstance = Serializers.EncodeIds(Instance)
+            expect(EncodedInstance.__Instance).to.equal(Instance)
+            expect(Instance:HasTag("NexusReplicationReferencedInstance"))
+            expect(Instance:GetAttribute("NexusReplicationInstanceId")).to.equal(EncodedInstance.__InstanceId)
         end)
 
         it("should return replicated object.", function()
@@ -86,7 +100,48 @@ return function()
         it("should return instance values.", function()
             local Instance = Instance.new("Part")
 
-            expect(Serializers.DecodeIds(Instance)).to.equal(Instance)
+            expect(Serializers.DecodeIds({__Instance = Instance, __InstanceId = "TestIntanceId"})).to.equal(Instance)
+        end)
+
+        it("should eventually set instances references that aren't streamed in yet.", function()
+            local TestReplicatedObject = ReplicatedObject.new({
+                Id = "TestId",
+            })
+
+            local Instance = Instance.new("Part")
+            Instance:AddTag("NexusReplicationReferencedInstance")
+            Instance:SetAttribute("NexusReplicationInstanceId", "TestIntanceId")
+            table.insert(TestInstances, Instance)
+
+            expect(Serializers.DecodeIds({__InstanceId = "TestIntanceId"}, TestReplicatedObject, "TestKey", TestReplicatedObject.Id, "TestKey")).to.equal(nil)
+
+            Instance.Parent = ReplicatedStorage
+            task.wait()
+            expect(TestReplicatedObject.TestKey).to.equal(Instance)
+        end)
+
+        it("should not revert streamed instances changes.", function()
+            local TestReplicatedObject = ReplicatedObject.new({
+                Id = "TestId",
+            })
+
+            local Instance1 = Instance.new("Part")
+            Instance1:AddTag("NexusReplicationReferencedInstance")
+            Instance1:SetAttribute("NexusReplicationInstanceId", "TestIntanceId1")
+            table.insert(TestInstances, Instance1)
+
+            local Instance2 = Instance.new("Part")
+            Instance2:AddTag("NexusReplicationReferencedInstance")
+            Instance2:SetAttribute("NexusReplicationInstanceId", "TestIntanceId2")
+            table.insert(TestInstances, Instance2)
+
+            expect(Serializers.DecodeIds({__InstanceId = "TestIntanceId1"}, TestReplicatedObject, "TestKey", TestReplicatedObject.Id, "TestKey")).to.equal(nil)
+            expect(Serializers.DecodeIds({__InstanceId = "TestIntanceId2", __Instance = Instance2}, TestReplicatedObject, "TestKey", TestReplicatedObject.Id, "TestKey")).to.equal(Instance2)
+            TestReplicatedObject.TestKey = Instance2
+
+            Instance1.Parent = ReplicatedStorage
+            task.wait()
+            expect(TestReplicatedObject.TestKey).to.equal(Instance2)
         end)
 
         it("should return replicated object.", function()

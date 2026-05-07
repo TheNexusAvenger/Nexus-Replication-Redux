@@ -61,7 +61,7 @@ function ClientReplication._HandleReplicationData(self: ClientReplication, Data:
         local Object = ReplicatedObject.GetById(ObjectId)
         if not Object then continue end
         for _, Property in Properties do
-            (Object :: any)[Property.Key] = Serializers.DecodeIds(Property.Value)
+            (Object :: any)[Property.Key] = Serializers.DecodeIds(Property.Value, Object, Property.Key, Object.Id, Property.Key)
         end
     end
 
