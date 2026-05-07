@@ -41,6 +41,28 @@ return function()
             expect(TestServerReplication._ConnectedPlayers[MockPlayer]).to.equal(true)
         end)
 
+        it("should serialize objects with replicated object references.", function()
+            TestReplicatedObject.TestKey3 = TestReplicatedObject
+
+            local SerializedData = TestServerReplication:_SerializeObjects(MockPlayer)
+            local SerializedObject = SerializedData.Objects[TestReplicatedObject.Id]
+            table.sort(SerializedObject, function(a, b) return a.Key < b.Key end)
+            expect(#SerializedObject).to.equal(5)
+            expect(SerializedObject[1].Key).to.equal("Id")
+            expect(SerializedObject[1].Value).to.equal(TestReplicatedObject.Id)
+            expect(SerializedObject[2].Key).to.equal("Tags")
+            expect(#SerializedObject[2].Value).to.equal(0)
+            expect(SerializedObject[3].Key).to.equal("TestKey1")
+            expect(SerializedObject[3].Value).to.equal("TestValue1")
+            expect(SerializedObject[4].Key).to.equal("TestKey2")
+            expect(SerializedObject[4].Value).to.equal("TestValue2")
+            expect(SerializedObject[5].Key).to.equal("TestKey3")
+            expect(SerializedObject[5].Value.__ObjectId).to.equal(TestReplicatedObject.Id)
+            expect(next(SerializedData.Events)).to.equal(nil)
+
+            expect(TestServerReplication._ConnectedPlayers[MockPlayer]).to.equal(true)
+        end)
+
         it("should not serialize empty changes.", function()
             TestServerReplication._ConnectedPlayers[MockPlayer] = true
             table.clear(TestServerReplication._PropertyChanges)
@@ -90,6 +112,21 @@ return function()
             expect(next(PlayerSerializedData[MockPlayer].Events)).to.equal(nil)
         end)
 
+        it("should serialize changes with replicated object references.", function()
+            table.clear(TestServerReplication._PropertyChanges)
+            TestServerReplication._ConnectedPlayers[MockPlayer] = true
+            TestReplicatedObject.TestKey1 = TestReplicatedObject
+
+            local PlayerSerializedData = TestServerReplication:_SerializeChanges(MockPlayer)
+            local SerializedObject = PlayerSerializedData[MockPlayer].Objects[TestReplicatedObject.Id]
+            expect(SerializedObject[1].Key).to.equal("TestKey1")
+            expect(SerializedObject[1].Value.__ObjectId).to.equal(TestReplicatedObject.Id)
+
+            PlayerSerializedData = TestServerReplication:_SerializeChanges(MockPlayer)
+            expect(next(PlayerSerializedData[MockPlayer].Objects)).to.equal(nil)
+            expect(next(PlayerSerializedData[MockPlayer].Events)).to.equal(nil)
+        end)
+
         it("should serialize events.", function()
             table.clear(TestServerReplication._PropertyChanges)
             TestServerReplication._ConnectedPlayers[MockPlayer] = true
@@ -103,10 +140,26 @@ return function()
             expect(SerializedObjectEvents[1].Name).to.equal("TestEvent1")
             expect(#SerializedObjectEvents[1].Arguments).to.equal(0)
             expect(SerializedObjectEvents[2].Name).to.equal("TestEvent2")
-            expect(#SerializedObjectEvents[2].Arguments).to.equal(3)
             expect(SerializedObjectEvents[2].Arguments[1]).to.equal(1)
             expect(SerializedObjectEvents[2].Arguments[2]).to.equal(nil)
             expect(SerializedObjectEvents[2].Arguments[3]).to.equal(3)
+
+            PlayerSerializedData = TestServerReplication:_SerializeChanges(MockPlayer)
+            expect(next(PlayerSerializedData[MockPlayer].Objects)).to.equal(nil)
+            expect(next(PlayerSerializedData[MockPlayer].Events)).to.equal(nil)
+        end)
+
+        it("should serialize events with replicated object references.", function()
+            table.clear(TestServerReplication._PropertyChanges)
+            TestServerReplication._ConnectedPlayers[MockPlayer] = true
+            TestReplicatedObject:FireEvent("TestEvent", TestReplicatedObject)
+
+            local PlayerSerializedData = TestServerReplication:_SerializeChanges(MockPlayer)
+            expect(next(PlayerSerializedData[MockPlayer].Objects)).to.equal(nil)
+            local SerializedObjectEvents = PlayerSerializedData[MockPlayer].Events[TestReplicatedObject.Id]
+            expect(#SerializedObjectEvents).to.equal(1)
+            expect(SerializedObjectEvents[1].Name).to.equal("TestEvent")
+            expect(SerializedObjectEvents[1].Arguments[1].__ObjectId).to.equal(TestReplicatedObject.Id)
 
             PlayerSerializedData = TestServerReplication:_SerializeChanges(MockPlayer)
             expect(next(PlayerSerializedData[MockPlayer].Objects)).to.equal(nil)

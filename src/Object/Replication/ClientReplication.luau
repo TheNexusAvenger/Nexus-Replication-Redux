@@ -4,6 +4,7 @@
 local RunService = game:GetService("RunService")
 
 local ReplicationInstances = require(script.Parent.ReplicationInstances)
+local Serializers = require(script.Parent.Serializers)
 local ReplicatedObject = require(script.Parent.Parent.ReplicatedObject)
 
 local ClientReplication = {}
@@ -49,7 +50,7 @@ function ClientReplication._HandleReplicationData(self: ClientReplication, Data:
 
     --Create the objects that don't exist.
     for ObjectId, _ in Data.Objects do
-        if ReplicatedObject._ObjectsById[ObjectId] or ReplicatedObject._DisposedObjectsById[ObjectId] then continue end
+        if ReplicatedObject.GetById(ObjectId) then continue end
         ReplicatedObject.new({
             Id = ObjectId,
         })
@@ -57,21 +58,21 @@ function ClientReplication._HandleReplicationData(self: ClientReplication, Data:
 
     --Set property changes.
     for ObjectId, Properties in Data.Objects do
-        local Object = ReplicatedObject._ObjectsById[ObjectId] or ReplicatedObject._DisposedObjectsById[ObjectId]
+        local Object = ReplicatedObject.GetById(ObjectId)
         if not Object then continue end
         for _, Property in Properties do
-            (Object :: any)[Property.Key] = Property.Value
+            (Object :: any)[Property.Key] = Serializers.DecodeIds(Property.Value)
         end
     end
 
     --Queue firing events.
     for ObjectId, Events in Data.Events do
-        local Object = ReplicatedObject._ObjectsById[ObjectId] or ReplicatedObject._DisposedObjectsById[ObjectId]
+        local Object = ReplicatedObject.GetById(ObjectId)
         if not Object then continue end
         for _, Event in Events do
             local CurrentEvent = Object._Events[Event.Name]
             if not CurrentEvent then continue end
-            CurrentEvent:Fire(table.unpack(Event.Arguments))
+            CurrentEvent:Fire(table.unpack(Serializers.DecodeIds(Event.Arguments), 1, #Event.Arguments))
         end
     end
 

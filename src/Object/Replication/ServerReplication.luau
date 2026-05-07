@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local ReplicationInstances = require(script.Parent.ReplicationInstances)
+local Serializers = require(script.Parent.Serializers)
 local ReplicatedObject = require(script.Parent.Parent.ReplicatedObject)
 
 local ServerReplication = {}
@@ -56,7 +57,7 @@ function ServerReplication.new(): ServerReplication
         end
         table.insert(self._Events[Object], {
             Name = Name,
-            Arguments = Arguments,
+            Arguments = Serializers.EncodeIds(Arguments),
         })
     end
 
@@ -88,7 +89,7 @@ function ServerReplication._SerializeObjects(self: ServerReplication, Player: Pl
         for Key, Value in Object._BaseObject :: any do
             table.insert(ObjectData, {
                 Key = Key,
-                Value = Value,
+                Value = Serializers.EncodeIds(Value),
             })
         end
         ReplicationData.Objects[Object.Id] = ObjectData
@@ -121,7 +122,7 @@ function ServerReplication._SerializeChanges(self: ServerReplication): {[Player]
         for Key, _ in PropertyChanges do
             table.insert(ObjectData, {
                 Key = Key, 
-                Value = (Object :: any)[Key],
+                Value = Serializers.EncodeIds((Object :: any)[Key]),
             })
         end
 

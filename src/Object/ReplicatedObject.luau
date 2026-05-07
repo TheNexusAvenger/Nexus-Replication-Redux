@@ -81,6 +81,13 @@ function ReplicatedObject.new<T>(BaseObject: T): ReplicatedObject<T>
 end
 
 --[[
+Returns the replicated object for a id if it exists.
+--]]
+function ReplicatedObject.GetById<T>(Id: string): ReplicatedObject<T>?
+    return (ReplicatedObject._ObjectsById[Id] or ReplicatedObject._DisposedObjectsById[Id])
+end
+
+--[[
 Serializes a change to a property.
 This is only needed if directly modifying the contents of the property (such as tables).
 Direct sets to the property do not need this.

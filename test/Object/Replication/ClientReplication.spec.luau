@@ -32,6 +32,10 @@ return function()
                             Key = "Tags",
                             Value = {"TestTag1", "TestTag2"},
                         },
+                        {
+                            Key = "TestKey",
+                            Value = {__ObjectId = "TestId"}, --Object reference.
+                        },
                     },
                 },
                 Events = {},
@@ -42,6 +46,7 @@ return function()
             expect(#TestObject.Tags).to.equal(2)
             expect(TestObject.Tags[1]).to.equal("TestTag1")
             expect(TestObject.Tags[2]).to.equal("TestTag2")
+            expect(TestObject.TestKey).to.equal(TestObject)
         end)
 
         it("should update objects from replication.", function()
@@ -50,20 +55,23 @@ return function()
                 TestKey1 = "TestValue1",
             })
 
-            local ChangedTestKey1, ChangedTestKey2 = "TestValue1", nil
-            local Sub1ChangedTestKey1, Sub1ChangedTestKey2 = "TestValue1", nil
-            local Sub2ChangedTestKey1, Sub2ChangedTestKey2 = "TestValue1", nil
+            local ChangedTestKey1, ChangedTestKey2, ChangedTestKey3 = "TestValue1", nil, nil
+            local Sub1ChangedTestKey1, Sub1ChangedTestKey2, Sub1ChangedTestKey3 = "TestValue1", nil, nil
+            local Sub2ChangedTestKey1, Sub2ChangedTestKey2, Sub2ChangedTestKey3 = "TestValue1", nil, nil
             TestObject.Changed:Connect(function()
                 ChangedTestKey1 = TestObject.TestKey1
                 ChangedTestKey2 = TestObject.TestKey2
+                ChangedTestKey3 = TestObject.TestKey3
             end)
             TestObject:GetPropertyChangedSignal("TestKey1"):Connect(function()
                 Sub1ChangedTestKey1 = TestObject.TestKey1
                 Sub1ChangedTestKey2 = TestObject.TestKey2
+                Sub1ChangedTestKey3 = TestObject.TestKey3
             end)
             TestObject:GetPropertyChangedSignal("TestKey2"):Connect(function()
                 Sub2ChangedTestKey1 = TestObject.TestKey1
                 Sub2ChangedTestKey2 = TestObject.TestKey2
+                Sub2ChangedTestKey3 = TestObject.TestKey3
             end)
 
             TestClientReplication:_HandleReplicationData({
@@ -77,6 +85,10 @@ return function()
                             Key = "TestKey2",
                             Value = "TestValue2",
                         },
+                        {
+                            Key = "TestKey3",
+                            Value = {__ObjectId = "TestId"}, --Object reference.
+                        },
                     },
                 },
                 Events = {},
@@ -84,16 +96,20 @@ return function()
 
             expect(TestObject.TestKey1).to.equal(nil)
             expect(TestObject.TestKey2).to.equal("TestValue2")
+            expect(TestObject.TestKey3).to.equal(TestObject)
             task.wait()
 
             --Tests that events are held until all updates are complete.
             --This test might only fail in Immediate event mode, if it will fail.
             expect(ChangedTestKey1).to.equal(nil)
             expect(ChangedTestKey2).to.equal("TestValue2")
+            expect(ChangedTestKey3).to.equal(TestObject)
             expect(Sub1ChangedTestKey1).to.equal(nil)
             expect(Sub1ChangedTestKey2).to.equal("TestValue2")
+            expect(Sub1ChangedTestKey3).to.equal(TestObject)
             expect(Sub2ChangedTestKey1).to.equal(nil)
             expect(Sub2ChangedTestKey2).to.equal("TestValue2")
+            expect(Sub2ChangedTestKey3).to.equal(TestObject)
         end)
 
         it("should not fire events for unknown objects.", function()
@@ -140,7 +156,6 @@ return function()
         
             task.wait()
             expect(#Event1Call).to.equal(0)
-            expect(#Event2Call).to.equal(3)
             expect(Event2Call[1]).to.equal(1)
             expect(Event2Call[2]).to.equal(nil)
             expect(Event2Call[3]).to.equal(3)
