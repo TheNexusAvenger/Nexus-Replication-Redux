@@ -14,6 +14,7 @@ ReplicatedObject._PropertyChanged = function(Object: ReplicatedObject<any>, Key:
 ReplicatedObject._EventFired = function(Object: ReplicatedObject<any>, Name: string, Arguments: {any}) end
 ReplicatedObject._ObjectsById = {} :: {[string]: ReplicatedObject<any>}
 ReplicatedObject._DisposedObjectsById = {} :: {[string]: ReplicatedObject<any>}
+ReplicatedObject._TagsToClasses = {} :: {[string]: {any}}
 ReplicatedObject.__index = ReplicatedObject
 setmetatable(ReplicatedObject._DisposedObjectsById, {__mode="v"})
 
@@ -25,7 +26,13 @@ export type ReplicatedObject<T> = {
     _BaseObject: T,
     _ChangedEvents: {[any]: QueuedEvent.QueuedEvent<>}, --Separate for events to avoid weird non-string keys changing (ex: instances).
     _Events: {[string]: QueuedEvent.QueuedEvent<...any>},
+    _InitializedTagClasses: {[any]: boolean},
+    _TagClasses: {[any]: any},
 } & T & typeof(setmetatable({}, ReplicatedObject))
+export type TagClass = {
+    new: (Object: any) -> (any),
+    Destroy: ((self: TagClass) -> ())?,
+} & any
 
 
 
@@ -50,6 +57,8 @@ function ReplicatedObject.new<T>(BaseObject: T): ReplicatedObject<T>
         _BaseObject = BaseObject,
         _ChangedEvents = {},
         _Events = {},
+        _InitializedTagClasses = {},
+        _TagClasses = {},
     }, {
         __index = function(self, Key: any)
             return BaseObjectUntyped[Key] or (ReplicatedObject :: any)[Key]
@@ -76,6 +85,11 @@ function ReplicatedObject.new<T>(BaseObject: T): ReplicatedObject<T>
         end)
     end
 
+    --Update the tag classes when the tags change.
+    self:GetPropertyChangedSignal("Tags"):Connect(function()
+        self:_UpdateBoundTags()
+    end)
+
     --Return the object.
     return self
 end
@@ -85,6 +99,39 @@ Returns the replicated object for a id if it exists.
 --]]
 function ReplicatedObject.GetById<T>(Id: string): ReplicatedObject<T>?
     return (ReplicatedObject._ObjectsById[Id] or ReplicatedObject._DisposedObjectsById[Id])
+end
+
+--[[
+Binds a class to a tag.
+--]]
+function ReplicatedObject.BindToTag(Tag: string, Class: TagClass): ()
+    --Store the tag.
+    if not ReplicatedObject._TagsToClasses[Tag] then
+        ReplicatedObject._TagsToClasses[Tag] = {}
+    end
+    table.insert(ReplicatedObject._TagsToClasses[Tag], Class)
+
+    --Refresh the bound tags.
+    for _, Object in ReplicatedObject._ObjectsById do
+        Object:_UpdateBoundTags()
+    end
+end
+
+--[[
+Updates the bound class instances for the tags.
+--]]
+function ReplicatedObject._UpdateBoundTags<T>(self: ReplicatedObject<T>): ()
+    for _, Tag in self.Tags do
+        local TagClasses = self._TagsToClasses[Tag]
+        if not TagClasses then continue end
+        for _, TagClass in TagClasses do
+            if self._InitializedTagClasses[TagClass] then continue end
+            self._InitializedTagClasses[TagClass] = true
+            task.spawn(function()
+                self._TagClasses[TagClass] = TagClass.new(self)
+            end)
+        end
+    end
 end
 
 --[[
@@ -160,6 +207,12 @@ function ReplicatedObject.Destroy<T>(self: ReplicatedObject<T>): ()
     --This allows it to be replicated until it can be removed.
     ReplicatedObject._ObjectsById[self.Id] = nil
     ReplicatedObject._DisposedObjectsById[self.Id] = self
+
+    --Clear the tag classes.
+    for _, TagClass in self._TagClasses do
+        if TagClass.Destroy == nil then continue end
+        TagClass:Destroy()
+    end
 end
 
 

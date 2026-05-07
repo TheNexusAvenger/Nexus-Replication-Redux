@@ -29,6 +29,7 @@ return function()
 
         afterEach(function()
             ReplicatedObject._PropertyChanged = OriginalPropertyChanged
+            table.clear(ReplicatedObject._TagsToClasses)
             table.clear(QueuedReplicationKeys)
             TestReplicatedObject:Destroy()
             table.clear(QueuedReplicationKeys)
@@ -147,6 +148,32 @@ return function()
             expect(TestReplicatedObject._Destroyed).to.equal(true)
             expect(ReplicatedObject._ObjectsById[TestReplicatedObject.Id]).to.equal(nil)
             expect(ReplicatedObject._DisposedObjectsById[TestReplicatedObject.Id]).to.equal(TestReplicatedObject)
+        end)
+
+        it("should bind to tags before tags are set.", function()
+            local IdBound = nil
+            ReplicatedObject.BindToTag("TestTag", {
+                new = function(Object)
+                    IdBound = Object.Id
+                end,
+            })
+
+            TestReplicatedObject.Tags = {"TestTag"}
+            task.wait()
+            expect(IdBound).to.equal(TestReplicatedObject.Id)
+        end)
+
+        it("should bind to tags after tags are set.", function()
+            TestReplicatedObject.Tags = {"TestTag"}
+
+            local IdBound = nil
+            ReplicatedObject.BindToTag("TestTag", {
+                new = function(Object)
+                    IdBound = Object.Id
+                end,
+            })
+
+            expect(IdBound).to.equal(TestReplicatedObject.Id)
         end)
     end)
 end
