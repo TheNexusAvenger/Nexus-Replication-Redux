@@ -1,7 +1,6 @@
 --Replicated object on the client or server.
 --!strict
 
-local EncodingService = game:GetService("EncodingService")
 local HttpService = game:GetService("HttpService")
 local RunService = game:GetService("RunService")
 
@@ -90,6 +89,7 @@ function ReplicatedObject.new<T>(BaseObject: T): ReplicatedObject<T>
     self:GetPropertyChangedSignal("Tags"):Connect(function()
         self:_UpdateBoundTags()
     end)
+    self:_UpdateBoundTags()
 
     --Return the object.
     return self
