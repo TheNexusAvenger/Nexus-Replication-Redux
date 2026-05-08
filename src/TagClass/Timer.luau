@@ -54,6 +54,20 @@ function Timer.Create(OverrideTagName: string?): (TimerObject, Timer)
 end
 
 --[[
+Returns the current server time.
+--]]
+function Timer._GetServerTime(self: Timer): number
+    return Workspace:GetServerTimeNow()
+end
+
+--[[
+Delays calling a callback for a given amount of seconds.
+--]]
+function Timer._Delay(self: Timer, DelaySeconds: number, Callback: () -> ()): ()
+    task.delay(DelaySeconds, Callback)
+end
+
+--[[
 Sets the state of the timer.
 --]]
 function Timer._SetState(self: Timer, State: TimerState): ()
@@ -80,15 +94,15 @@ function Timer.Start(self: Timer): ()
     if TimerObject.State ~= "STOPPED" then return end
 
     --Start the timer.
-    local StartTime,RemainingTime = Workspace:GetServerTimeNow(), TimerObject._RemainingTimeFromStart
+    local StartTime,RemainingTime = self:_GetServerTime(), TimerObject._RemainingTimeFromStart
     TimerObject._StartTime = StartTime
     self:_SetState("ACTIVE")
 
     --Wait for the timer to finish.
     if RunService:IsServer() then
-        task.delay(RemainingTime, function()
+        self:_Delay(RemainingTime, function()
             if (TimerObject.State :: TimerState) == "ACTIVE" and TimerObject._StartTime == StartTime and TimerObject._RemainingTimeFromStart == RemainingTime then
-                TimerObject._StartTime = Workspace:GetServerTimeNow()
+                TimerObject._StartTime = self:_GetServerTime()
                 TimerObject._RemainingTimeFromStart = 0
                 self:_SetState("COMPLETE")
             end
@@ -103,7 +117,7 @@ function Timer.Stop(self: Timer): ()
     local TimerObject = self._TimerObject
     if TimerObject.State ~= "ACTIVE" then return end
     self:_SetState("STOPPED")
-    TimerObject._RemainingTimeFromStart = math.max(0, TimerObject._RemainingTimeFromStart - (Workspace:GetServerTimeNow() - TimerObject._StartTime))
+    TimerObject._RemainingTimeFromStart = math.max(0, TimerObject._RemainingTimeFromStart - (self:_GetServerTime() - TimerObject._StartTime))
 end
 
 --[[
@@ -122,7 +136,7 @@ Returns the remaining time of the timer.
 function Timer.GetRemainingTime(self: Timer): number
     local TimerObject = self._TimerObject
     if TimerObject.State == "ACTIVE" then
-        return math.max(0, TimerObject._RemainingTimeFromStart - (Workspace:GetServerTimeNow() - TimerObject._StartTime))
+        return math.max(0, TimerObject._RemainingTimeFromStart - (self:_GetServerTime() - TimerObject._StartTime))
     else
         return TimerObject._RemainingTimeFromStart
     end
