@@ -145,6 +145,27 @@ function ReplicatedObject.AddTag<T>(self: ReplicatedObject<T>, Tag: string): ()
 end
 
 --[[
+Returns the tag class instance if it exists.
+--]]
+function ReplicatedObject.GetTagClassInstance<T, U>(self: ReplicatedObject<T>, Class: any): U?
+    return self._TagClasses[Class] :: U
+end
+
+--[[
+Waits for a tag class instance to be created.
+This will infinitely yield if the tag isn't set, the class isn't loaded, or there is a cyclic dependency.
+--]]
+function ReplicatedObject.WaitForTagClassInstance<T, U>(self: ReplicatedObject<T>, Class: any): U
+    while true do
+        local TagClassInstance = self._TagClasses[Class] :: U
+        if TagClassInstance then
+            return TagClassInstance
+        end
+        task.wait()
+    end
+end
+
+--[[
 Serializes a change to a property.
 This is only needed if directly modifying the contents of the property (such as tables).
 Direct sets to the property do not need this.

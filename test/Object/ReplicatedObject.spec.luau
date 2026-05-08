@@ -192,6 +192,7 @@ return function()
             ReplicatedObject.BindToTag("TestTag", {
                 new = function(Object)
                     IdBound = Object.Id
+                    return {}
                 end,
             })
 
@@ -207,10 +208,33 @@ return function()
             ReplicatedObject.BindToTag("TestTag", {
                 new = function(Object)
                     IdBound = Object.Id
+                    return {}
                 end,
             })
 
             expect(IdBound).to.equal(TestReplicatedObject.Id)
+        end)
+        
+        it("should return tag class instances.", function()
+            local InitializeTagClass = Instance.new("BindableEvent")
+            TestReplicatedObject.Tags = {"TestTag"}
+
+            local TagClass = {
+                new = function(Object)
+                    InitializeTagClass.Event:Wait()
+                    return {
+                        Test = true,
+                    }
+                end,
+            }
+            ReplicatedObject.BindToTag("TestTag", TagClass)
+
+            expect(TestReplicatedObject:GetTagClassInstance(TagClass)).to.equal(nil)
+            task.defer(function()
+                InitializeTagClass:Fire()
+            end)
+            expect(TestReplicatedObject:WaitForTagClassInstance(TagClass).Test).to.equal(true)
+            expect(TestReplicatedObject:GetTagClassInstance(TagClass).Test).to.equal(true)
         end)
     end)
 end
