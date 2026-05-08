@@ -1,6 +1,7 @@
 --Replicated object on the client or server.
 --!strict
 
+local EncodingService = game:GetService("EncodingService")
 local HttpService = game:GetService("HttpService")
 local RunService = game:GetService("RunService")
 
@@ -132,6 +133,15 @@ function ReplicatedObject._UpdateBoundTags<T>(self: ReplicatedObject<T>): ()
             end)
         end
     end
+end
+
+--[[
+Adds a tag to the object if it doesn't exist.
+--]]
+function ReplicatedObject.AddTag<T>(self: ReplicatedObject<T>, Tag: string): ()
+    if table.find(self.Tags, Tag) then return end
+    table.insert(self.Tags, Tag)
+    self:SerializeChange("Tags")
 end
 
 --[[

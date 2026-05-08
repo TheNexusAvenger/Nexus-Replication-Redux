@@ -106,6 +106,43 @@ return function()
             expect(QueuedEvents[2].Arguments[3]).to.equal(3)
         end)
 
+        it("should add tags.", function()
+            local TotalTagChanges = 0
+            TestReplicatedObject:GetPropertyChangedSignal("Tags"):Connect(function()
+                TotalTagChanges += 1
+            end)
+
+            TestReplicatedObject:AddTag("Tag3")
+            expect(#TestReplicatedObject.Tags).to.equal(3)
+            expect(TestReplicatedObject.Tags[1]).to.equal("Tag1")
+            expect(TestReplicatedObject.Tags[2]).to.equal("Tag2")
+            expect(TestReplicatedObject.Tags[3]).to.equal("Tag3")
+            task.wait()
+            expect(TotalTagChanges).to.equal(1)
+
+            TestReplicatedObject:AddTag("Tag1")
+            expect(#TestReplicatedObject.Tags).to.equal(3) --Tag is NOT added since it is a duplicate.
+            expect(TestReplicatedObject.Tags[1]).to.equal("Tag1")
+            expect(TestReplicatedObject.Tags[2]).to.equal("Tag2")
+            expect(TestReplicatedObject.Tags[3]).to.equal("Tag3")
+            task.wait()
+            expect(TotalTagChanges).to.equal(1)
+        end)
+
+        it("should not add duplicate tags.", function()
+            local TotalTagChanges = 0
+            TestReplicatedObject:GetPropertyChangedSignal("Tags"):Connect(function()
+                TotalTagChanges += 1
+            end)
+
+            TestReplicatedObject:AddTag("Tag1")
+            expect(#TestReplicatedObject.Tags).to.equal(2) --Tag is NOT added since it is a duplicate.
+            expect(TestReplicatedObject.Tags[1]).to.equal("Tag1")
+            expect(TestReplicatedObject.Tags[2]).to.equal("Tag2")
+            task.wait()
+            expect(TotalTagChanges).to.equal(0)
+        end)
+
         it("should fire events.", function()
             local Event1Call, Event2Call = nil, nil
             TestReplicatedObject:GetEvent("TestEvent1"):Connect(function(...)
