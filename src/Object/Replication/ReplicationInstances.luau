@@ -13,7 +13,7 @@ export type ObjectReplicationData = {
 
 
 --Create the changes event.
-if RunService:IsStudio() then
+if RunService:IsServer() then
     local ObjectsChangedEvent = Instance.new("RemoteEvent")
     ObjectsChangedEvent.Name = "ObjectsChanged"
     if RunService:IsRunning() then
@@ -25,7 +25,7 @@ else
 end
 
 --Create the get objects functton.
-if RunService:IsStudio() then
+if RunService:IsServer() then
     local GetObjectsFunction = Instance.new("RemoteFunction")
     GetObjectsFunction.Name = "GetObjects"
     if RunService:IsRunning() then
