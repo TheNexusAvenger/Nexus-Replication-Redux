@@ -1,0 +1,27 @@
+{
+	"name": "Nexus-Replication-Redux",
+	"tree": {
+		"$className": "DataModel",
+        "Workspace": {
+            "$ignoreUnknownInstances": true,
+            "$properties": {
+                "SignalBehavior": "Immediate"
+            }
+        },
+        "ReplicatedStorage": {
+            "$className": "ReplicatedStorage",
+            "Packages": {
+                "$className": "Folder",
+                "NexusReplicationRedux": {
+                    "$path": "."
+                }
+            }
+        },
+        "TestService": {
+            "$className": "TestService",
+            "NexusReplicationRedux": {
+                "$path": "test"
+            }
+        }
+	}
+}

@@ -2,6 +2,12 @@
 	"name": "Nexus-Replication-Redux",
 	"tree": {
 		"$className": "DataModel",
+        "Workspace": {
+            "$ignoreUnknownInstances": true,
+            "$properties": {
+                "SignalBehavior": "Deferred"
+            }
+        },
         "ReplicatedStorage": {
             "$className": "ReplicatedStorage",
             "Packages": {
