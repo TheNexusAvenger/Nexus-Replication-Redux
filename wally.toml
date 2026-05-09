@@ -1,0 +1,15 @@
+[package]
+name = "thenexusavenger/nexus-replication-redux"
+repository = "https://github.com/TheNexusAvenger/Nexus-Replication-Redux"
+description = "Custom object replication library. Successor to Nexus Replication."
+license = "MIT"
+authors = ["TheNexusAvenger"]
+version = "0.1.0"
+
+registry = "https://github.com/UpliftGames/wally-index"
+realm = "shared"
+
+exclude = ["**"]
+include = ["src", "src/*", "default.project.json", "wally.lock", "wally.toml"]
+
+[dependencies]
