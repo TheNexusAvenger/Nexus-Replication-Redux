@@ -205,7 +205,7 @@ end
 --[[
 Returns a named event for the object.
 --]]
-function ReplicatedObject.GetEvent<T>(self: ReplicatedObject<T>, Name: string): QueuedEvent.QueuedEvent<>
+function ReplicatedObject.GetEvent<T>(self: ReplicatedObject<T>, Name: string): QueuedEvent.QueuedEvent<...any>
     if not self._Events[Name] then
         self._Events[Name] = QueuedEvent.new(ReplicatedObject._EventQueue)
     end
