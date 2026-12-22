@@ -91,6 +91,29 @@ MyReplicatedObject:FireEvent("MyEvent", "SomeArgument1", "SomeArgument2", "SomeA
 MyReplicatedObject:Destroy()
 ```
 
+### Controlling Object Replication
+`ReplicatedObject`s can be configured with optional "contexts" to control additional settings.
+To whitelist which players an object can replicate to, you can specify the `Players` entry.
+
+```luau
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local NexusReplicationRedux = require(ReplicatedStorage.Packages.NexusReplicationRedux)
+
+local ReplicatedObject = NexusReplicationRedux.ReplicatedObject
+
+--Creates an object with a source table for properties.
+local MyReplicatedObject = ReplicatedObject.new({
+    MyKey = "MyValue",
+}, {
+    Players = {Players.Player1, Players.Player2}, --Only Player1 and Player2 will see this object.
+})
+```
+
+References to the object in other object properties or events will appear as `nil` on clients
+that can't see the object.
+
 ### Tags
 Functionality is intended to be added with replicated object using tags. This can be thought
 of as components.

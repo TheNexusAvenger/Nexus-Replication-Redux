@@ -18,7 +18,7 @@ Serializers._InstancesToUpdate = setmetatable({} :: {[any]: {ObjectId: string, P
 --[[
 Encodes a table's ids for serialization.
 --]]
-function Serializers.EncodeIds(Table: any, CheckedValues: any): any
+function Serializers.EncodeIds(Table: any, Player: Player?, CheckedValues: any): any
     CheckedValues = CheckedValues or {}
     if Table == nil then return nil end
 
@@ -37,15 +37,19 @@ function Serializers.EncodeIds(Table: any, CheckedValues: any): any
     if CheckedValues[Table] then return CheckedValues[Table] end
 
     --Return if the item is a replicated container.
-    if Table.Id and ReplicatedObject.GetById(Table.Id :: string) then
-        return {__ObjectId = Table.Id}
+    if Table.Id then
+        local Object = ReplicatedObject.GetById(Table.Id :: string)
+        if Object then
+            if Player and not Object:CanReplicateTo(Player) then return nil end
+            return {__ObjectId = Table.Id}
+        end
     end
 
     --Encode the values of the table.
     local NewTable = {}
     CheckedValues[Table] = NewTable
     for Key, Value in Table do
-        NewTable[Key] = Serializers.EncodeIds(Value, CheckedValues)
+        NewTable[Key] = Serializers.EncodeIds(Value, Player, CheckedValues)
     end
     return NewTable
 end

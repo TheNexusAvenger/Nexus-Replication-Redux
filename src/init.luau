@@ -20,6 +20,7 @@ export type QueuedEvent<T> = QueuedEvent.QueuedEvent<T>
 export type ClientReplication = ClientReplication.ClientReplication
 export type ServerReplication = ServerReplication.ServerReplication
 export type ReplicatedObject<T> = ReplicatedObject.ReplicatedObject<T>
+export type ReplicatedObjectContext = ReplicatedObject.ReplicatedObjectContext
 export type TagClass = ReplicatedObject.TagClass
 export type TimerState = Timer.TimerState
 export type TimerObject = Timer.TimerObject

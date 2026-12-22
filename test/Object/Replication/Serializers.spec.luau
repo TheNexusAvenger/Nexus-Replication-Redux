@@ -6,6 +6,7 @@ local Serializers = require(ReplicatedStorage.Packages.NexusReplicationRedux.Obj
 local ReplicatedObject = require(ReplicatedStorage.Packages.NexusReplicationRedux.Object.ReplicatedObject)
 
 return function()
+    local MockPlayer = {} :: any
     local TestInstances: {Instance} = {}
     beforeEach(function()
         Serializers._InitializeStreaming()
@@ -71,10 +72,22 @@ return function()
             local TestReplicatedObject2 = ReplicatedObject.new({
                 Id = "TestId2",
             })
+            local TestReplicatedObject3 = ReplicatedObject.new({
+                Id = "TestId3",
+            }, {
+                Players = {},
+            })
+            local TestReplicatedObject4 = ReplicatedObject.new({
+                Id = "TestId4",
+            }, {
+                Players = {MockPlayer},
+            })
         
-            local EncodedTable = Serializers.EncodeIds({TestReplicatedObject1, TestReplicatedObject2})
+            local EncodedTable = Serializers.EncodeIds({TestReplicatedObject1, TestReplicatedObject2, TestReplicatedObject3, TestReplicatedObject4}, MockPlayer)
             expect(EncodedTable[1].__ObjectId).to.equal("TestId1")
             expect(EncodedTable[2].__ObjectId).to.equal("TestId2")
+            expect(EncodedTable[3]).to.equal(nil)
+            expect(EncodedTable[4].__ObjectId).to.equal("TestId4")
         end)
 
         it("should handle recursive tables.", function()

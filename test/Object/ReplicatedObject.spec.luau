@@ -6,6 +6,7 @@ local ReplicatedObject = require(ReplicatedStorage.Packages.NexusReplicationRedu
 
 return function()
     describe("A ReplicatedObject", function()
+        local MockPlayer1, MockPlayer2 = {} :: any, {} :: any
         local OriginalPropertyChanged = ReplicatedObject._PropertyChanged
         local TestReplicatedObject = nil
         local QueuedReplicationKeys = {}
@@ -58,6 +59,27 @@ return function()
 
             expect(#QueuedReplicationKeys).to.equal(1)
             expect(QueuedReplicationKeys[1]).to.equal("TestKey")
+        end)
+
+        it("should replicate with no context.", function()
+            expect(TestReplicatedObject:CanReplicateTo(MockPlayer1)).to.equal(true)
+            expect(TestReplicatedObject:CanReplicateTo(MockPlayer2)).to.equal(true)
+        end)
+
+        it("should replicate with no players in context.", function()
+            TestReplicatedObject._Context = {}
+
+            expect(TestReplicatedObject:CanReplicateTo(MockPlayer1)).to.equal(true)
+            expect(TestReplicatedObject:CanReplicateTo(MockPlayer2)).to.equal(true)
+        end)
+
+        it("should replicate only to whitelisted players.", function()
+            TestReplicatedObject._Context = {
+                Players = {MockPlayer1},
+            }
+
+            expect(TestReplicatedObject:CanReplicateTo(MockPlayer1)).to.equal(true)
+            expect(TestReplicatedObject:CanReplicateTo(MockPlayer2)).to.equal(false)
         end)
 
         it("should queue manual property changes.", function()

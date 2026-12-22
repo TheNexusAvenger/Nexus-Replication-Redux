@@ -22,6 +22,7 @@ export type ReplicatedObject<T> = {
     Id: string,
     Tags: {string},
     Changed: QueuedEvent.QueuedEvent<any>,
+    _Context: ReplicatedObjectContext?,
     _Destroyed: boolean,
     _BaseObject: T,
     _ChangedEvents: {[any]: QueuedEvent.QueuedEvent<>}, --Separate for events to avoid weird non-string keys changing (ex: instances).
@@ -29,6 +30,9 @@ export type ReplicatedObject<T> = {
     _InitializedTagClasses: {[any]: boolean},
     _TagClasses: {[any]: any},
 } & T & typeof(setmetatable({}, ReplicatedObject))
+export type ReplicatedObjectContext = {
+    Players: {Player}?,
+}
 export type TagClass = {
     new: (Object: any) -> (any),
     Destroy: ((self: TagClass) -> ())?,
@@ -39,7 +43,7 @@ export type TagClass = {
 --[[
 Creates a replicated object.
 --]]
-function ReplicatedObject.new<T>(BaseObject: T): ReplicatedObject<T>
+function ReplicatedObject.new<T>(BaseObject: T, Context: ReplicatedObjectContext?): ReplicatedObject<T>
     --Set the id and tags.
     local BaseObjectUntyped = BaseObject :: any
     if not BaseObjectUntyped.Id then
@@ -53,6 +57,7 @@ function ReplicatedObject.new<T>(BaseObject: T): ReplicatedObject<T>
     --This involves a proxy table to the original to track changes.
     local self = (setmetatable({
         Changed = QueuedEvent.new(ReplicatedObject._EventQueue),
+        _Context = Context,
         _Destroyed = false,
         _BaseObject = BaseObject,
         _ChangedEvents = {},
@@ -163,6 +168,15 @@ function ReplicatedObject.WaitForTagClassInstance<T, U>(self: ReplicatedObject<T
         end
         task.wait()
     end
+end
+
+--[[
+Returns if the replicated object can be replicated to a given player.
+--]]
+function ReplicatedObject.CanReplicateTo<T>(self: ReplicatedObject<T>, Player: Player): boolean
+    if not self._Context then return true end
+    if not self._Context.Players then return true end
+    return table.find(self._Context.Players, Player) ~= nil
 end
 
 --[[

@@ -57,7 +57,7 @@ function ServerReplication.new(): ServerReplication
         end
         table.insert(self._Events[Object], {
             Name = Name,
-            Arguments = Serializers.EncodeIds(Arguments),
+            Arguments = Arguments,
         })
     end
 
@@ -85,11 +85,12 @@ function ServerReplication._SerializeObjects(self: ServerReplication, Player: Pl
         Events = {},
     }
     for _, Object in ReplicatedObject._ObjectsById do
+        if not Object:CanReplicateTo(Player) then continue end
         local ObjectData = {} :: {{Key: any, Value: any}}
         for Key, Value in Object._BaseObject :: any do
             table.insert(ObjectData, {
                 Key = Key,
-                Value = Serializers.EncodeIds(Value),
+                Value = Serializers.EncodeIds(Value, Player),
             })
         end
         ReplicationData.Objects[Object.Id] = ObjectData
@@ -117,17 +118,18 @@ function ServerReplication._SerializeChanges(self: ServerReplication): {[Player]
 
     --Serialize the property changes.
     for Object, PropertyChanges in self._PropertyChanges do
-        --Create the property changes.
-        local ObjectData = {} :: {{Key: any, Value: any}}
-        for Key, _ in PropertyChanges do
-            table.insert(ObjectData, {
-                Key = Key, 
-                Value = Serializers.EncodeIds((Object :: any)[Key]),
-            })
-        end
+        for Player, ReplicationData in PlayerReplicationData do
+            --Create the property changes.
+            local ObjectData = {} :: {{Key: any, Value: any}}
+            for Key, _ in PropertyChanges do
+                table.insert(ObjectData, {
+                    Key = Key, 
+                    Value = Serializers.EncodeIds((Object :: any)[Key], Player),
+                })
+            end
 
-        --Store the changes.
-        for _, ReplicationData in PlayerReplicationData do
+            --Store the changes.
+            if not Object:CanReplicateTo(Player) then continue end
             ReplicationData.Objects[Object.Id] = ObjectData
         end
     end
@@ -135,8 +137,16 @@ function ServerReplication._SerializeChanges(self: ServerReplication): {[Player]
 
     --Serialize the events.
     for Object, Events in self._Events do
-        for _, ReplicationData in PlayerReplicationData do
-            ReplicationData.Events[Object.Id] = Events
+        for Player, ReplicationData in PlayerReplicationData do
+            if not Object:CanReplicateTo(Player) then continue end
+            local EncodedEvents = {}
+            for _, Event in Events do
+                table.insert(EncodedEvents, {
+                    Name = Event.Name,
+                    Arguments = Serializers.EncodeIds(Event.Arguments, Player),
+                })
+            end
+            ReplicationData.Events[Object.Id] = EncodedEvents
         end
     end
     table.clear(self._Events)
