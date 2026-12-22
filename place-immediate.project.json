@@ -21,6 +21,12 @@
             "$className": "TestService",
             "NexusReplicationRedux": {
                 "$path": "test"
+            },
+            "AvantIgnoredPaths": {
+                "$className": "StringValue",
+                "$properties": {
+                    "Value": "[\"ReplicatedStorage.External\",\"StarterPlayer.StarterPlayerScripts.PlayerModule\"]"
+                }
             }
         }
 	}
