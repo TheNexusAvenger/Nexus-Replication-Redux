@@ -24,11 +24,12 @@ function Serializers.EncodeIds(Table: any, CheckedValues: any): any
 
     --Return the instance with a tag if it is an instance.
     if typeof(Table) == "Instance" then
-        if not Table:HasTag(COLLECTION_SERVICE_TAG) then
-            Table:AddTag(COLLECTION_SERVICE_TAG)
-            Table:SetAttribute(ID_ATTRIBUTE_NAME, HttpService:GenerateGUID(false))
+        local Ins = Table :: Instance
+        if not Ins:HasTag(COLLECTION_SERVICE_TAG) then
+            Ins:AddTag(COLLECTION_SERVICE_TAG)
+            Ins:SetAttribute(ID_ATTRIBUTE_NAME, HttpService:GenerateGUID(false))
         end
-        return {__Instance = Table, __InstanceId = Table:GetAttribute(ID_ATTRIBUTE_NAME)}
+        return {__Instance = Table, __InstanceId = Ins:GetAttribute(ID_ATTRIBUTE_NAME)}
     end
 
     --Return if the table is not a table or is recursive.

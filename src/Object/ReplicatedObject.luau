@@ -159,7 +159,7 @@ function ReplicatedObject.WaitForTagClassInstance<T, U>(self: ReplicatedObject<T
     while true do
         local TagClassInstance = self._TagClasses[Class] :: U
         if TagClassInstance then
-            return TagClassInstance
+            return TagClassInstance :: any
         end
         task.wait()
     end
@@ -226,11 +226,11 @@ function ReplicatedObject.Destroy<T>(self: ReplicatedObject<T>): ()
     --Disconnect the events.
     self.Changed:Destroy()
     for _, Event in self._ChangedEvents do
-        Event:Destroy()
+        (Event :: QueuedEvent.QueuedEvent<>):Destroy()
     end
     table.clear(self._ChangedEvents)
     for _, Event in self._Events do
-        Event:Destroy()
+        (Event :: QueuedEvent.QueuedEvent<...any>):Destroy()
     end
     table.clear(self._Events)
 
